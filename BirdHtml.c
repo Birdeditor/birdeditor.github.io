@@ -3,9 +3,11 @@
 #include <string.h>
 #include <commctrl.h>
 #include <commdlg.h>
+#include <shellapi.h>
+
 
 #define ID_TAB 102
-#define MAX_SEKME 10
+#define MAX_SEKME 15
 
 typedef struct {
     char ad[64];
@@ -19,14 +21,14 @@ int aktifSekme = 0;
 HBRUSH hArkaPlanFircasi = NULL;
 HWND hTab;
 
-#define ID_EDIT 	 101
-#define ID_YENI      201
-#define ID_AC        202
-#define ID_KAYDET    203
-#define ID_SEKME_KAPAT 204
-#define ID_CHROME    301
-#define ID_EDGE      302
-#define ID_FIREFOX   303
+#define ID_EDIT 		101
+#define ID_YENI   	    201
+#define ID_AC       	202
+#define ID_KAYDET    	203
+#define ID_SEKME_KAPAT  204
+#define ID_CHROME   	301
+#define ID_EDGE     	302
+#define ID_FIREFOX   	303
 
 char aktifDosya[260] = "index.html";
 HWND hEdit;
@@ -96,7 +98,7 @@ void SekmeyeGec(HWND hwnd, int yeniIndex) {
 
 void YeniSekmeEkle(HWND hwnd, const char* ad, const char* yol, const char* baslangicMetni) {
     if (sekmeSayisi >= MAX_SEKME) {
-        MessageBoxA(hwnd, "En fazla 10 sekme acabilirsiniz!", "BirdHtml", MB_OK);
+        MessageBoxA(hwnd, "En fazla 15 sekme acabilirsiniz!", "BirdHtml", MB_OK);
         return;
     }
     if (sekmeSayisi > 0) SekmeMetniniKaydet(aktifSekme);
@@ -184,7 +186,7 @@ void AkilliEnter(HWND hwnd) {
     }
 
     char insertText[300];
-    sprintf(insertText, "\r\n%s", indent);
+    snprintf(insertText, sizeof(insertText), "\r\n%s", indent);
     SendMessage(hwnd, EM_REPLACESEL, TRUE, (LPARAM)insertText);
 }
 
@@ -376,13 +378,12 @@ LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
             }
         }
 
-        if (wParam == VK_F5) {
-            DosyayaKaydet(hwnd, aktifDosya);
-            char komut[512];
-            sprintf(komut, "start \"\" \"%s\"", aktifDosya);
-            system(komut);
-            return 0;
-        }
+		if (wParam == VK_F5) {
+  		   DosyayaKaydet(hwnd, aktifDosya);
+   		   ShellExecuteA(NULL, "open", aktifDosya, NULL, NULL, SW_SHOWNORMAL);
+ 		   return 0;
+		}
+
 
         if (wParam == 'S' && (GetKeyState(VK_CONTROL) & 0x8000)) {
             char dosyaYolu[MAX_PATH] = "";
@@ -508,27 +509,24 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     }
                     break;
                 }
-                case ID_SEKME_KAPAT:
-                    AktifSekmeyiKapat(hwnd);
-                    break;
-                case ID_CHROME:
-                    DosyayaKaydet(hEdit, aktifDosya);
-                    sprintf(komut, "start chrome \"%s\"", aktifDosya);
-                    system(komut);
-                    break;
-                case ID_EDGE:
-                    DosyayaKaydet(hEdit, aktifDosya);
-                    sprintf(komut, "start msedge \"%s\"", aktifDosya);
-                    system(komut);
-                    break;
-                case ID_FIREFOX:
-                    DosyayaKaydet(hEdit, aktifDosya);
-                    sprintf(komut, "start firefox \"%s\"", aktifDosya);
-                    system(komut);
-                    break;
-            }
-            break;
-        }
+		case ID_CHROME:
+  		  	DosyayaKaydet(hEdit, aktifDosya);
+    		ShellExecuteA(NULL, "open", "chrome.exe", aktifDosya, NULL, SW_SHOWNORMAL);
+    		break;
+		case ID_EDGE:
+    		DosyayaKaydet(hEdit, aktifDosya);
+    		ShellExecuteA(NULL, "open", "msedge.exe", aktifDosya, NULL, SW_SHOWNORMAL);
+    		break;
+		case ID_FIREFOX:
+    		DosyayaKaydet(hEdit, aktifDosya);
+    		ShellExecuteA(NULL, "open", "firefox.exe", aktifDosya, NULL, SW_SHOWNORMAL);
+    		break;
+    	case ID_SEKME_KAPAT:
+    		AktifSekmeyiKapat(hwnd);
+    		break;
+    }
+   	break;
+}
         case WM_SIZE:
             MoveWindow(hTab, 0, 0, LOWORD(lParam), 28, TRUE);
             MoveWindow(hEdit, 0, 28, LOWORD(lParam), HIWORD(lParam) - 28, TRUE);
