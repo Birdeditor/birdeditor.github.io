@@ -24,6 +24,7 @@
             padding: 30px;
             margin-bottom: 20px;
             box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            box-sizing: border-box;
         }
         h1 { color: #58a6ff; margin-top: 0; }
         h2 { color: #3fb950; font-size: 1.2rem; }
@@ -49,6 +50,32 @@
             font-size: 0.85rem;
             color: #79c0ff;
         }
+        .hesap {
+            max-width: 650px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            gap: 12px; /* Butonlar arasına boşluk koyar */
+            flex-wrap: wrap; /* Mobilde sığmazsa otomatik alt satıra geçirir */
+        }
+
+        .github-btn {
+            display: inline-block;
+            background-color: #21262d;
+            color: #c9d1d9;
+            border: 1px solid #30363d;
+            text-decoration: none;
+            padding: 12px 24px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+        .github-btn:hover {
+            background-color: #30363d;
+            border-color: #8b949e;
+            color: #ffffff;
+        }
     </style>
 </head>
 <body>
@@ -61,6 +88,11 @@
         <p><b>Eklenmedi</b></p>
         <h3>MacOS için:</h3>
         <p><b>Eklenmedi</b></p>
+    </div>
+
+    <div class="hesap">
+        <a href="https://github.com/Birdeditor/birdeditor.github.io" target="_blank" class="github-btn">GitHub Kaynak Kodları</a>
+        <a href="https://github.com/BirdDay-My-Lang/" target="_blank" class="github-btn">Github Hesabı</a>
     </div>
 
 </body>
