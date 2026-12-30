@@ -55,6 +55,23 @@ int DosyaSecPenceresi(HWND hwnd, char* yol, int kaydetModu) {
     return kaydetModu ? GetSaveFileNameA(&ofn) : GetOpenFileNameA(&ofn);
 }
 
+char* SatirSonuDuzelt(const char* metin) {
+    int len = strlen(metin);
+    char* yeni = (char*)malloc(len * 2 + 1); // En kötü ihtimalle her karakter \n ise boyut 2 katına çıkar
+    if (!yeni) return NULL;
+
+    int j = 0;
+    for (int i = 0; i < len; i++) {
+        if (metin[i] == '\n' && (i == 0 || metin[i - 1] != '\r')) {
+            yeni[j++] = '\r';
+        }
+        yeni[j++] = metin[i];
+    }
+    yeni[j] = '\0';
+    return yeni;
+}
+
+
 void DosyadanYukle(HWND hwnd, const char* yol) {
     FILE* f = fopen(yol, "rb");
     if (f) {
@@ -69,7 +86,13 @@ void DosyadanYukle(HWND hwnd, const char* yol) {
         if (buf) {
             fread(buf, 1, boyut, f);
             buf[boyut] = '\0';
-            SetWindowTextA(hwnd, buf);
+            char* duzgun = SatirSonuDuzelt(buf);
+            if (duzgun) {
+                SetWindowTextA(hwnd, duzgun);
+                free(duzgun);
+            } else {
+                SetWindowTextA(hwnd, buf);
+            }
             free(buf);
         }
         fclose(f);
@@ -350,6 +373,25 @@ LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
             }
         }
     }
+    else if (msg == WM_PASTE) {
+        if (OpenClipboard(hwnd)) {
+            HANDLE hData = GetClipboardData(CF_TEXT);
+            if (hData) {
+                char* panoMetin = (char*)GlobalLock(hData);
+                if (panoMetin) {
+                    char* duzgun = SatirSonuDuzelt(panoMetin);
+                    if (duzgun) {
+                        SendMessageA(hwnd, EM_REPLACESEL, TRUE, (LPARAM)duzgun);
+                        free(duzgun);
+                    }
+                    GlobalUnlock(hData);
+                }
+            }
+            CloseClipboard();
+        }
+        return 0; // Standart yapıştırmayı durdur, bizim düzelttiğimizi yapıştır
+    }
+
     else if (msg == WM_KEYDOWN) {
         if (wParam == VK_BACK) {
             DWORD start, end;
@@ -458,7 +500,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             SendMessage(hEdit, WM_SETFONT, (WPARAM)hFont, TRUE);
             SendMessage(hTab, WM_SETFONT, (WPARAM)hFont, TRUE);
 
-            YeniSekmeEkle(hwnd, "main", "main", "");
+            YeniSekmeEkle(hwnd, "index.html", "index.html", "");
             SetFocus(hEdit);
             break;
         }
@@ -475,7 +517,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             switch (LOWORD(wParam)) {
                 case ID_YENI: {
                     char yeniAd[32];
-                    sprintf(yeniAd, "main%d", sekmeSayisi + 1);
+                    sprintf(yeniAd, "index %d.html", sekmeSayisi + 1);
                     YeniSekmeEkle(hwnd, yeniAd, yeniAd, "");
                     break;
                 }
