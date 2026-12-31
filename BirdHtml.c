@@ -472,8 +472,14 @@ LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
             return 0;
         }
     }
-    msg == WM_KEYUP || msg == WM_MOUSEWHEEL || msg == WM_VSCROLL || msg == WM_PASTE;
-    return CallWindowProc(wpOrigEditProc, hwnd, msg, wParam, lParam);
+        LRESULT res = CallWindowProc(wpOrigEditProc, hwnd, msg, wParam, lParam);
+
+    if (msg == WM_KEYUP || msg == WM_MOUSEWHEEL || msg == WM_VSCROLL || msg == WM_CHAR || msg == WM_PASTE || msg == WM_KEYDOWN) {
+        RECT solSerit = { 0, 28, 50, 2000 };
+        InvalidateRect(GetParent(hwnd), &solSerit, FALSE);
+    }
+
+    return res;
 }
 
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
