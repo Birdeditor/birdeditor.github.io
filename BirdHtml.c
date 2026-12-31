@@ -251,6 +251,20 @@ int KapanmayanEtiketMi(const char* etiket) {
     }
     return 0;
 }
+int AktifSatiriAl(HWND hwnd, char* satirBuf, int maxBoyut, int* satirIciImlec) {
+    DWORD start, end;
+    SendMessage(hwnd, EM_GETSEL, (WPARAM)&start, (LPARAM)&end);
+    int satirIdx = SendMessage(hwnd, EM_LINEFROMCHAR, start, 0);
+    int satirBaslangic = SendMessage(hwnd, EM_LINEINDEX, satirIdx, 0);
+
+    *(WORD*)satirBuf = maxBoyut - 1;
+    int kopyalanan = SendMessage(hwnd, EM_GETLINE, satirIdx, (LPARAM)satirBuf);
+    satirBuf[kopyalanan] = '\0';
+
+    *satirIciImlec = (int)(start - satirBaslangic);
+    return kopyalanan;
+}
+
 
 LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == WM_CHAR) {
@@ -345,41 +359,35 @@ LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
         }
 
         if (ch == '>' && !CSSveyaJSMi()) {
-            DWORD start, end;
-            SendMessage(hwnd, EM_GETSEL, (WPARAM)&start, (LPARAM)&end);
-            int len = GetWindowTextLength(hwnd);
-            char *buf = (char*)malloc(len + 1);
+            char sat[1024];
+            int pos = 0;
+            AktifSatiriAl(hwnd, sat, 1024, &pos);
 
-            if (buf) {
-                GetWindowText(hwnd, buf, len + 1);
-                int i = (int)start - 1;
-                while (i >= 0 && buf[i] != '<' && buf[i] != '>' && buf[i] != '\n') {
-                    i--;
+            int sol = pos - 1;
+            while (sol >= 0 && sat[sol] != '<' && sat[sol] != '>') {
+                sol--;
+            }
+
+            if (sol >= 0 && sat[sol] == '<' && sat[sol + 1] != '/' && sat[sol + 1] != '!' && pos > 0 && sat[pos - 1] != '/') {
+                char etiket[64] = {0};
+                int j = 0;
+                int k = sol + 1;
+                while (k < pos && sat[k] != ' ' && j < 60) {
+                    etiket[j++] = sat[k++];
                 }
+                etiket[j] = '\0';
 
-                if (i >= 0 && buf[i] == '<' && buf[i + 1] != '/' && buf[i + 1] != '!' && start > 0 && buf[start - 1] != '/') {
-                    char etiket[64] = {0};
-                    int j = 0;
-                    int k = i + 1;
-                    while (k < (int)start && buf[k] != ' ' && j < 60) {
-                        etiket[j++] = buf[k++];
-                    }
-                    etiket[j] = '\0';
+                if (j > 0 && !KapanmayanEtiketMi(etiket)) {
+                    char kapanis[80];
+                    sprintf(kapanis, "></%s>", etiket);
+                    SendMessage(hwnd, EM_REPLACESEL, TRUE, (LPARAM)kapanis);
 
-                    if (j > 0 && !KapanmayanEtiketMi(etiket)) {
-                        char kapanis[80];
-                        sprintf(kapanis, "></%s>", etiket);
-                        SendMessage(hwnd, EM_REPLACESEL, TRUE, (LPARAM)kapanis);
-
-                        DWORD yeniPos;
-                        SendMessage(hwnd, EM_GETSEL, (WPARAM)&yeniPos, (LPARAM)&end);
-                        int geriAdim = j + 3;
-                        SendMessage(hwnd, EM_SETSEL, yeniPos - geriAdim, yeniPos - geriAdim);
-                        free(buf);
-                        return 0;
-                    }
+                    DWORD yeniPos, end;
+                    SendMessage(hwnd, EM_GETSEL, (WPARAM)&yeniPos, (LPARAM)&end);
+                    int geriAdim = j + 3;
+                    SendMessage(hwnd, EM_SETSEL, yeniPos - geriAdim, yeniPos - geriAdim);
+                    return 0;
                 }
-                free(buf);
             }
         }
     }
