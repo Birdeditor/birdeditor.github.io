@@ -30,8 +30,10 @@ HWND hTab;
 #define ID_EDGE     	302
 #define ID_FIREFOX   	303
 
+// Global'lere öncelik
 char aktifDosya[260] = "index.html";
 HWND hEdit;
+HFONT hFont;
 
 int CSSveyaJSMi(void) {
     const char *uzanti = strrchr(aktifDosya, '.');
@@ -57,19 +59,27 @@ int DosyaSecPenceresi(HWND hwnd, char* yol, int kaydetModu) {
 
 char* SatirSonuDuzelt(const char* metin) {
     int len = strlen(metin);
-    char* yeni = (char*)malloc(len * 2 + 1); // En kötü ihtimalle her karakter \n ise boyut 2 katına çıkar
+    char* yeni = (char*)malloc(len * 2 + 1);
     if (!yeni) return NULL;
-
     int j = 0;
     for (int i = 0; i < len; i++) {
-        if (metin[i] == '\n' && (i == 0 || metin[i - 1] != '\r')) {
+        if (metin[i] == '\r') {
             yeni[j++] = '\r';
+            yeni[j++] = '\n';
+            if (metin[i + 1] == '\n') i++; // Zaten \r\n ise çift satır atlamasın
+        } 
+        else if (metin[i] == '\n') {
+            yeni[j++] = '\r';
+            yeni[j++] = '\n';
+        } 
+        else {
+            yeni[j++] = metin[i];
         }
-        yeni[j++] = metin[i];
     }
     yeni[j] = '\0';
     return yeni;
 }
+
 
 
 void DosyadanYukle(HWND hwnd, const char* yol) {
@@ -393,6 +403,10 @@ LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
     }
 
     else if (msg == WM_KEYDOWN) {
+    	if (wParam == 'A' && (GetKeyState(VK_CONTROL) & 0x8000)) {
+        	SendMessage(hwnd, EM_SETSEL, 0, -1);
+        	return 0;
+    	}
         if (wParam == VK_BACK) {
             DWORD start, end;
             SendMessage(hwnd, EM_GETSEL, (WPARAM)&start, (LPARAM)&end);
@@ -458,6 +472,7 @@ LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
             return 0;
         }
     }
+    msg == WM_KEYUP || msg == WM_MOUSEWHEEL || msg == WM_VSCROLL || msg == WM_PASTE;
     return CallWindowProc(wpOrigEditProc, hwnd, msg, wParam, lParam);
 }
 
@@ -487,13 +502,13 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             hEdit = CreateWindowEx(
                 0, "EDIT", "",
                 WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_WANTRETURN,
-                0, 28, 800, 572,
+                50, 28, 750, 572,
                 hwnd, (HMENU)ID_EDIT, GetModuleHandle(NULL), NULL
             );
             SendMessage(hEdit, EM_SETLIMITTEXT, 10000000, 0);
             wpOrigEditProc = (WNDPROC)SetWindowLongPtr(hEdit, GWLP_WNDPROC, (LONG_PTR)EditSubclassProc);
 
-            HFONT hFont = CreateFontA(20, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+            hFont = CreateFontA(20, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                 DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                 DEFAULT_QUALITY, FIXED_PITCH | FF_MODERN, "Consolas");
             hArkaPlanFircasi = CreateSolidBrush(RGB(30, 30, 30));
@@ -504,6 +519,40 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             SetFocus(hEdit);
             break;
         }
+        case WM_PAINT: {
+        	PAINTSTRUCT ps;
+        	
+        	HDC hdc = BeginPaint(hwnd, &ps);
+        	RECT rc; GetClientRect(hwnd, &rc);
+        	RECT solSerit = { 0, 28, 50, rc.bottom };
+        	HBRUSH firca = CreateSolidBrush(RGB(25, 25, 25));
+        	
+        	FillRect(hdc, &solSerit, firca);
+        	DeleteObject(firca);
+        	SelectObject(hdc, hFont);
+        	SetBkMode(hdc, TRANSPARENT);
+        	SetTextColor(hdc, RGB(130, 130, 130));
+        	TEXTMETRIC tm; GetTextMetrics(hdc, &tm);
+        	
+        	int ilkSatir = SendMessage(hEdit, EM_GETFIRSTVISIBLELINE, 0, 0);
+        	int toplamSatir = SendMessage(hEdit, EM_GETLINECOUNT, 0, 0);
+        	
+        	int y = 28;
+        	int satir = ilkSatir;
+        	
+        	while (y < rc.bottom && satir < toplamSatir) {
+        		char buf[16];
+        		
+        		sprintf(buf, "%d", satir + 1);
+        		TextOutA(hdc, 10, y, buf, strlen(buf));
+        		
+        		y += tm.tmHeight;
+        		satir++;
+			}
+			EndPaint(hwnd, &ps);
+			break;
+		}
+        	
         case WM_NOTIFY: {
             LPNMHDR nm = (LPNMHDR)lParam;
             if (nm->idFrom == ID_TAB && nm->code == TCN_SELCHANGE) {
@@ -513,7 +562,6 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             break;
         }
         case WM_COMMAND: {
-            char komut[512];
             switch (LOWORD(wParam)) {
                 case ID_YENI: {
                     char yeniAd[32];
@@ -571,7 +619,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 }
         case WM_SIZE:
             MoveWindow(hTab, 0, 0, LOWORD(lParam), 28, TRUE);
-            MoveWindow(hEdit, 0, 28, LOWORD(lParam), HIWORD(lParam) - 28, TRUE);
+            MoveWindow(hEdit, 50, 28, LOWORD(lParam) - 50, HIWORD(lParam) - 28, TRUE);
             break;
         case WM_CTLCOLOREDIT: {
             HDC hdc = (HDC)wParam;
